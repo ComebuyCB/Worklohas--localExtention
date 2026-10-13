@@ -58,16 +58,16 @@ const inject_sites = {
         "url": "rent.591.com.tw/list",
         "features": ["spa", "jquery"],
         "inject": {
-          "css": ["src/inject/591.com.tw/rent.css"],
-          "js": ["src/inject/591.com.tw/rent.js"]
+          "css": ["src/inject/591.com.tw/list.css"],
+          "js": ["src/inject/591.com.tw/list.js", "src/inject/591.com.tw/rent.js"]
         }
       },
       {
         "url": "sale.591.com.tw/",
         "features": ["spa", "jquery"],
         "inject": {
-          "css": ["src/inject/591.com.tw/sale.css"],
-          "js": ["src/inject/591.com.tw/sale.js"]
+          "css": ["src/inject/591.com.tw/list.css"],
+          "js": ["src/inject/591.com.tw/list.js", "src/inject/591.com.tw/sale.js"]
         }
       }
     ]
