@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "WL 本機擴充功能",
-  "version": "1.1013.1",
-  "description": "本機用未封裝擴充：LINE Today 留言／批次匯出、591 房屋網表格化",
+  "version": "1.1213.1",
+  "description": "本機用未封裝擴充：LINE Today 留言／批次匯出、591 房屋網表格化、Facebook 圖片／影片下載",
   "action": {
     "default_popup": "src/popup/popup.html",
     "default_icon": {
@@ -19,7 +19,8 @@
     {
       "matches": [
         "https://*.591.com.tw/*",
-        "https://today.line.me/*"
+        "https://today.line.me/*",
+        "https://*.facebook.com/*"
       ],
       "js": [
         "static/plugins/jquery-3.6.4/jquery.min.js",
@@ -30,7 +31,9 @@
   ],
   "host_permissions": [
     "https://*.591.com.tw/*",
-    "https://today.line.me/*"
+    "https://today.line.me/*",
+    "https://*.facebook.com/*",
+    "https://*.fbcdn.net/*"
   ],
   "web_accessible_resources": [
     {
@@ -40,11 +43,14 @@
       ],
       "matches": [
         "https://*.591.com.tw/*",
-        "https://today.line.me/*"
+        "https://today.line.me/*",
+        "https://*.facebook.com/*"
       ]
     }
   ],
   "permissions": [
-    "storage"
+    "storage",
+    "downloads",
+    "declarativeNetRequest"
   ]
 }
