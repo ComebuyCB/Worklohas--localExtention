@@ -3,7 +3,8 @@
 // 透過 postMessage → content.js（inject-config.js 的 onMessage）→ background/media.js 轉送，結果以 RESULT 回傳
 
 wlOnce('_media-download', () => {
-  const LABEL = '↓ 圖片/影片'
+  const LABEL = '圖片/影片'
+  const ICON_PATHS = ['M12 4v11M7 10.5l5 5 5-5', 'M4.5 17.5v1.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-1.5'] // 下載圖示，與 Facebook 按鈕相同
   const MIN_SIZE = 150 // 小於此尺寸（px）的是頭像、圖示，不列入
   const IS_INSTAGRAM = /(^|\.)instagram\.com$/.test(location.hostname)
 
@@ -17,7 +18,9 @@ wlOnce('_media-download', () => {
       this.btn = document.createElement('button')
       this.btn.id = 'wl-mediaDl-btn'
       this.btn.type = 'button'
-      this.btn.textContent = LABEL
+      this.label = document.createElement('span')
+      this.label.textContent = LABEL
+      this.btn.append(this._createIcon(), this.label)
 
       this.frame = document.createElement('div')
       this.frame.id = 'wl-mediaDl-frame'
@@ -206,6 +209,18 @@ wlOnce('_media-download', () => {
       return `${IS_INSTAGRAM ? 'ig' : 'threads'}_${code}.${ext}`
     }
 
+    // 逐一建立元素，不用 innerHTML：避免網站的 Trusted Types 規則擋下
+    _createIcon() {
+      const create = (tag, attrs) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
+        Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value))
+        return el
+      }
+      const svg = create('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' })
+      ICON_PATHS.forEach(d => svg.append(create('path', { d, stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })))
+      return svg
+    }
+
     // ── 按鈕狀態與訊息 ────────────────────────────────────
     _showFrame() {
       const media = this._findCurrent()
@@ -218,7 +233,7 @@ wlOnce('_media-download', () => {
     _setStatus(text, isBusy) {
       clearTimeout(this.resetTimer)
       this.isBusy = isBusy
-      this.btn.textContent = text
+      this.label.textContent = text
       this.btn.disabled = isBusy
       this.btn.classList.toggle('is_busy', isBusy)
     }

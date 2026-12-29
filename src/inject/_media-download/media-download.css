@@ -1,6 +1,7 @@
 /*=== Instagram / Threads 圖片、影片下載按鈕 ===*/
 /* 左下是網站選單、右下角是訊息或發文按鈕，所以放在右下角偏上 */
-#wl-mediaDl-btn { position: fixed; right: 24px; bottom: 96px; z-index: 2147483647; display: inline-flex; align-items: center; padding: 10px 16px; background: #1877f2; border: 0; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); color: #fff; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer; }
+#wl-mediaDl-btn { position: fixed; right: 24px; bottom: 96px; z-index: 2147483647; display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; background: #1877f2; border: 0; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); color: #fff; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer; }
+#wl-mediaDl-btn > svg { flex: none; }
 #wl-mediaDl-btn:hover:not(:disabled) { background: #166fe5; }
 #wl-mediaDl-btn:disabled { background: #9ca3af; box-shadow: none; opacity: .8; cursor: not-allowed; }
 #wl-mediaDl-btn.is_busy { background: #8aa9d6; opacity: 1; cursor: wait; }

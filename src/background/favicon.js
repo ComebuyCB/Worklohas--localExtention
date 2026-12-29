@@ -14,7 +14,9 @@ onMessages({
     try {
       const res = await fetch(data.url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return { dataUrl: await blobToDataUrl(await res.blob()) };
+      const blob = await res.blob();
+      if (blob.type && !blob.type.startsWith('image/')) throw new Error(`不是圖片：${blob.type}`); // 有些網站的 favicon.ico 會回傳 HTML
+      return { dataUrl: await blobToDataUrl(blob) };
     } catch (_) {
       return { dataUrl: null };
     }

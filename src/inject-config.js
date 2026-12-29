@@ -100,7 +100,8 @@ const inject_sites = {
       "title": "Instagram 圖片 / 影片下載",
       "description": "右下角加上下載按鈕：下載畫面中央貼文的圖片或影片，多張時下載目前滑到的那一張；不支援限時動態",
       "group": "媒體下載",
-      "favicon": "https://www.instagram.com/favicon.ico",
+      // 網站的 /favicon.ico 會回傳 HTML，改用頁面宣告的圖示網址（Threads 同）
+      "favicon": "https://static.cdninstagram.com/rsrc.php/yr/r/rzWiSjZRxk5.webp",
       "quickLink": "https://www.instagram.com/"
     },
     "paths": [_mediaDownloadPath("*.instagram.com")]
@@ -110,7 +111,7 @@ const inject_sites = {
       "title": "Threads 圖片 / 影片下載",
       "description": "右下角加上下載按鈕：下載畫面中央貼文的圖片或影片，多張時下載目前滑到的那一張",
       "group": "媒體下載",
-      "favicon": "https://www.threads.com/favicon.ico",
+      "favicon": "https://static.cdninstagram.com/rsrc.php/yn/r/fFvbm7ecCaM.webp",
       "quickLink": "https://www.threads.com/"
     },
     "paths": [_mediaDownloadPath("*.threads.com"), _mediaDownloadPath("*.threads.net")]
