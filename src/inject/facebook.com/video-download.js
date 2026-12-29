@@ -5,7 +5,6 @@
 wlOnce('facebook.com/video-download', () => {
   wlLog('Facebook 影片下載 已載入')
 
-  const BTN_TEXT = '下載該網站影片'
   const pending = new Map()
   let reqSeq = 0
 
@@ -31,6 +30,7 @@ wlOnce('facebook.com/video-download', () => {
 
   const btn = document.createElement('button')
   btn.id = 'wl-fbdl-btn'
+  btn.type = 'button'
   btn.innerHTML = `${ICON_DOWNLOAD}<span class="js-label">${LABEL}</span>`
   document.body.append(btn)
   const label = btn.querySelector('.js-label')
@@ -41,7 +41,7 @@ wlOnce('facebook.com/video-download', () => {
     clearTimeout(resetTimer)
     label.textContent = t
     busy = isBusy
-    btn.classList.toggle('is-busy', isBusy)
+    btn.classList.toggle('is_busy', isBusy)
     btn.disabled = isBusy
   }
   const reset = () => { resetTimer = setTimeout(() => { status(LABEL); detect() }, 4000) }
@@ -96,13 +96,23 @@ wlOnce('facebook.com/video-download', () => {
     return [v && { url: v.url, name: `fb_${id}_video.mp4` }, a && { url: a.url, name: `fb_${id}_audio.m4a` }].filter(Boolean)
   }
 
+  // 送出下載，失敗時更新按鈕文字並回傳 false
+  async function download(items) {
+    const r = await request('FB_DOWNLOAD', { items })
+    if (r?.status === 'success') return true
+    console.warn(`[FBDL] 下載失敗：${r?.error || '沒有回應'}`)
+    status('下載失敗')
+    reset()
+    return false
+  }
+
   async function downloadVideo(id) {
     status('搜尋中…', true)
     const r = await request('FB_FIND', { id })
     wlLog('[FBDL]\n' + (r?.log || []).join('\n'))
 
     if (r?.url) {
-      await request('FB_DOWNLOAD', { items: [{ url: r.url, name: `fb_${id}.mp4` }] })
+      if (!await download([{ url: r.url, name: `fb_${id}.mp4` }])) return
       wlLog(`[FBDL] 已下載（${r.key}${r.tag ? ' / ' + r.tag : ''}）`)
       status('已開始下載 ✓')
       return reset()
@@ -110,7 +120,7 @@ wlOnce('facebook.com/video-download', () => {
 
     const items = dashTracks(id)
     if (!items.length) { status('找不到影片，請先播放幾秒再試'); return reset() }
-    await request('FB_DOWNLOAD', { items })
+    if (!await download(items)) return
     console.warn(`[FBDL] 只取得 DASH 分軌，需用 ffmpeg 合併轉檔：\nffmpeg -i fb_${id}_video.mp4 -i fb_${id}_audio.m4a -c:v libx264 -crf 20 -c:a aac fb_${id}.mp4`)
     status('已下載分軌（需轉檔）')
     reset()
@@ -118,9 +128,9 @@ wlOnce('facebook.com/video-download', () => {
 
   async function downloadPhoto(photo) {
     status('下載中…', true)
-    const r = await request('FB_DOWNLOAD', { items: [photo] })
+    if (!await download([photo])) return
     wlLog(`[FBDL] 圖片 ${photo.url}`)
-    status(r?.status === 'ok' ? '已開始下載 ✓' : '下載失敗')
+    status('已開始下載 ✓')
     reset()
   }
 

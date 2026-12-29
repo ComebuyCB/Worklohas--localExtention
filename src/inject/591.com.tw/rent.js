@@ -33,6 +33,7 @@ wlOnce('rent.591.com.tw/list', () => {
           { label: '距離(公尺)', width: 102, numeric: true, value: item => item.surrounding?.distance ?? '' },
           { label: '房型', width: 90, value: item => item.kind_name },
           { label: '坪數', width: 80, numeric: true, value: item => item.area_name },
+          { label: '樓層', width: 90, value: item => item.floor_name },
           { label: '屋主', width: 108, value: item => item.role_name },
           { label: '更新時間', width: 108, value: item => item.refresh_time },
           { label: '價格', width: 120, numeric: true, value: item => item.price, render: item => `${esc(item.price)} ${esc(item.price_unit)}` },

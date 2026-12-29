@@ -31,7 +31,7 @@ const inject_sites = {
     "info": {
       "title": "LINE Today 留言快速載入",
       "description": "文章頁留言快速載入，繞過原生每次 5 則的捲動限制，並可切換 最新/熱門；左側面板可批次讀取文章、留言並匯出 JSON / Markdown",
-      "group": "",
+      "group": "瀏覽輔助",
       "quickLink": "https://today.line.me/tw/v3/tab"
     },
     "paths": [
@@ -50,7 +50,7 @@ const inject_sites = {
     "info": {
       "title": "591 房屋網",
       "description": "591 租屋網 / 買屋網表格化",
-      "group": "",
+      "group": "瀏覽輔助",
       "quickLink": "https://rent.591.com.tw/list"
     },
     "paths": [
@@ -76,7 +76,7 @@ const inject_sites = {
     "info": {
       "title": "Facebook 圖片 / 影片下載",
       "description": "左下角加上下載按鈕：影片頁優先下載影音合一 MP4（找不到時改下載 DASH 分軌，需 ffmpeg 合併），相片頁下載圖片；偵測不到時按鈕停用",
-      "group": "",
+      "group": "媒體下載",
       "quickLink": "https://www.facebook.com/watch"
     },
     "paths": [
@@ -89,17 +89,53 @@ const inject_sites = {
         },
         // inject 腳本無法呼叫 chrome.runtime，由此轉送 background.js 後把結果回傳
         "onMessage": {
-          "FB_FIND": (data) => _fbRelay('fbFind', data),
-          "FB_DOWNLOAD": (data) => _fbRelay('download', data),
+          "FB_FIND": (data) => _relayToBackground('facebook_findVideo', data),
+          "FB_DOWNLOAD": (data) => _relayToBackground('facebook_download', data),
         }
       }
     ]
+  },
+  "instagram": {
+    "info": {
+      "title": "Instagram 圖片 / 影片下載",
+      "description": "右下角加上下載按鈕：下載畫面中央貼文的圖片或影片，多張時下載目前滑到的那一張；不支援限時動態",
+      "group": "媒體下載",
+      "favicon": "https://www.instagram.com/favicon.ico",
+      "quickLink": "https://www.instagram.com/"
+    },
+    "paths": [_mediaDownloadPath("*.instagram.com")]
+  },
+  "threads": {
+    "info": {
+      "title": "Threads 圖片 / 影片下載",
+      "description": "右下角加上下載按鈕：下載畫面中央貼文的圖片或影片，多張時下載目前滑到的那一張",
+      "group": "媒體下載",
+      "favicon": "https://www.threads.com/favicon.ico",
+      "quickLink": "https://www.threads.com/"
+    },
+    "paths": [_mediaDownloadPath("*.threads.com"), _mediaDownloadPath("*.threads.net")]
   }
 }
 
-function _fbRelay(type, { reqId, ...data }) {
+// Instagram、Threads 共用同一支下載腳本；全站注入，按鈕自行輪詢判斷，SPA 換頁不需重新注入
+function _mediaDownloadPath(url) {
+  return {
+    "url": url,
+    "onMessage": {
+      "MEDIA_DOWNLOAD": (data) => _relayToBackground('media_download', data),
+    },
+    "inject": {
+      "css": ["src/inject/_media-download/media-download.css"],
+      "js": ["src/inject/_media-download/media-download.js"]
+    }
+  };
+}
+
+// inject 腳本無法呼叫 chrome.runtime，由此轉送 background，再把結果以 RESULT 回傳
+// reqId 由 inject 腳本產生，原樣帶回讓它對應是哪一次請求
+function _relayToBackground(type, { reqId, ...data }) {
   chrome.runtime.sendMessage({ from: 'content.js', to: 'background.js', type, data }, (response) => {
-    window.postMessage({ from: 'content.js', to: '*.facebook.com', type: 'RESULT', data: { reqId, result: response?.data } }, '*');
+    window.postMessage({ from: 'content.js', to: location.hostname, type: 'RESULT', data: { reqId, result: response?.data } }, location.origin);
   });
 }
 

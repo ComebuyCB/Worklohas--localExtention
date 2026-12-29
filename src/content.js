@@ -34,15 +34,7 @@ function _matchUrlPattern(hostname, pathname, pattern) {
   const hasPath = slashIdx !== -1;
   const pathPat = hasPath ? pattern.slice(slashIdx + 1) : '';
 
-  // host 比對
-  let hostMatch;
-  if (hostPat.startsWith('*.')) {
-    const domain = hostPat.slice(2);
-    hostMatch = hostname === domain || hostname.endsWith('.' + domain);
-  } else {
-    hostMatch = hostname === hostPat;
-  }
-  if (!hostMatch) return false;
+  if (!_matchHost(hostname, hostPat)) return false;
 
   // pattern 未帶 / 時，僅比對 host，不限制路徑
   if (!hasPath) return true;
@@ -53,6 +45,22 @@ function _matchUrlPattern(hostname, pathname, pattern) {
   const path = pathname.startsWith('/') ? pathname.slice(1) : pathname;
   if (pathPat.endsWith('*')) return path.startsWith(pathPat.slice(0, -1));
   return path === pathPat;
+}
+
+// host 比對
+// - "*.domain"：domain 本身與所有子網域
+// - "*-dev.domain"：第一段以 -dev 結尾的子網域，例如 abc-dev.domain（* 只代表一段，不含 .）
+// - 其他：精確比對
+function _matchHost(hostname, hostPat) {
+  if (hostPat.startsWith('*.')) {
+    const domain = hostPat.slice(2);
+    return hostname === domain || hostname.endsWith('.' + domain);
+  }
+  if (hostPat.startsWith('*')) {
+    const suffix = hostPat.slice(1);
+    return hostname.endsWith(suffix) && /^[a-z0-9-]+$/.test(hostname.slice(0, -suffix.length));
+  }
+  return hostname === hostPat;
 }
 
 // 已注入檢查（供 injectScript 與 SPA observer 共用）
@@ -80,6 +88,9 @@ chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
 
 // 監聽來自注入腳本(inject/*)的消息
 window.addEventListener('message', (event) => {
+  // 只接受同一個視窗送出的訊息，擋掉 iframe 或其他視窗送進來的訊息
+  if (event.source !== window || event.origin !== location.origin) { return; }
+
   const message = event.data;
   if (!message?.from || message.to !== 'content.js' || !message?.type) { return; }
 
@@ -149,11 +160,7 @@ function _hostHasSpaFeature(hostname) {
     if (!Array.isArray(siteConfig.paths)) continue;
     for (const pathConfig of siteConfig.paths) {
       if (!pathConfig.features?.includes('spa')) continue;
-      const hostPat = pathConfig.url.split('/')[0];
-      const hostMatch = hostPat.startsWith('*.')
-        ? (hostname === hostPat.slice(2) || hostname.endsWith('.' + hostPat.slice(2)))
-        : hostname === hostPat;
-      if (hostMatch) return true;
+      if (_matchHost(hostname, pathConfig.url.split('/')[0])) return true;
     }
   }
   return false;

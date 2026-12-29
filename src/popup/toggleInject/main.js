@@ -19,11 +19,14 @@ function showToast(message = '設定已儲存') {
   }, 1500);
 }
 
+const GROUP_COLLAPSED_KEY = 'siteGroupCollapsed'; // 網站開關群組的收合狀態
+
 // 網站開關管理器
 class SiteToggleManager {
   constructor() {
     this.sites = [];
     this.siteToggles = {};
+    this.collapsedGroups = {};
     this.loadSitesFromConfig();
   }
 
@@ -38,7 +41,7 @@ class SiteToggleManager {
 
         // 從第一個 path url 取得主網域，供 favicon fallback 使用
         const firstUrl = siteConfig.paths?.[0]?.url || '';
-        const primaryHost = firstUrl.split('/')[0].replace(/^\*\./, '');
+        const primaryHost = firstUrl.split('/')[0].replace(/^\*[^.]*\./, '');
 
         const info = siteConfig.info || {};
 
@@ -59,6 +62,7 @@ class SiteToggleManager {
 
   async init() {
     await this.loadToggles();
+    await this.loadCollapsedGroups();
     this.renderToggles();
     this.bindEvents();
   }
@@ -94,6 +98,12 @@ class SiteToggleManager {
     });
   }
 
+  // 群組收合狀態：{ 群組名稱: true }，沒記錄的群組預設展開
+  async loadCollapsedGroups() {
+    const result = await chrome.storage.local.get(GROUP_COLLAPSED_KEY);
+    this.collapsedGroups = result[GROUP_COLLAPSED_KEY] || {};
+  }
+
   saveToggles() {
     chrome.storage.local.set({ siteToggles: this.siteToggles }, () => {
       showToast('網站開關已更新');
@@ -117,50 +127,59 @@ class SiteToggleManager {
       groupedMap.get(site.group).push(site);
     });
 
-    const orderedSites = [...ungrouped];
+    ungrouped.forEach(site => container.append(this._renderSite(site)));
+
+    // 每個群組一個可收合區塊，收合狀態記在 storage，下次開 popup 維持
     groupedMap.forEach((groupSites, groupName) => {
-      orderedSites.push({ isGroupHeader: true, group: groupName });
-      orderedSites.push(...groupSites);
+      const isCollapsed = this.collapsedGroups[groupName] === true;
+      const $group = $(`
+        <div class="site-group ${isCollapsed ? 'is_collapsed' : ''}" data-group="${groupName}">
+          <button class="site-group-header js-group-toggle" type="button" aria-expanded="${!isCollapsed}">
+            <i class="fas fa-chevron-down site-group-arrow"></i>
+            <span class="site-group-label">${groupName}</span>
+            <span class="site-group-count">${groupSites.length}</span>
+          </button>
+          <div class="site-group-body"></div>
+        </div>
+      `);
+      const $body = $group.find('.site-group-body');
+      groupSites.forEach(site => $body.append(this._renderSite(site)));
+      container.append($group);
     });
+  }
 
-    orderedSites.forEach(site => {
-      if (site.isGroupHeader) {
-        container.append(`<div class="d-flex align-items-center gap-2 mt-1"><hr class="flex-grow-1 my-0"><span class="text-muted flex-shrink-0 site-group-label">${site.group}</span><hr class="flex-grow-1 my-0"></div>`);
-        return;
-      }
+  // 單一網站的開關列
+  _renderSite(site) {
+    const isEnabled = this.siteToggles[site.toggleKey] !== false;
+    const faviconUrl = site.favicon ? site.favicon : `https://${site.primaryHost}/favicon.ico`;
+    const nameHtml = site.quickLink
+      ? `<a class="site-info-name" href="${site.quickLink}" target="_blank" rel="noopener noreferrer" title="${site.title}">${site.title}</a>`
+      : `<span class="site-info-name" title="${site.title}">${site.title}</span>`;
 
-      const isEnabled = this.siteToggles[site.toggleKey] !== false;
-      const faviconUrl = site.favicon ? site.favicon : `https://${site.primaryHost}/favicon.ico`;
-      const nameHtml = site.quickLink
-        ? `<a class="site-info-name" href="${site.quickLink}" target="_blank" rel="noopener noreferrer" title="${site.title}">${site.title}</a>`
-        : `<span class="site-info-name" title="${site.title}">${site.title}</span>`;
-
-      const toggleHtml = `
-        <div class="site-item" data-toggle-key="${site.toggleKey}">
-          <img class="site-item--img" alt="">
-          <i class="fas fa-globe site-item--img" style="display: none;"></i>
-          <div class="site-item--info">
-            ${nameHtml}
-            ${site.description ? `<div class="site-info-desc" title="${site.description}">${site.description}</div>` : ''}
-          </div>
-          <div class="site-item--toggle">
-            <div class="form-check form-switch m-0">
-              <input class="form-check-input site-toggle" type="checkbox" ${isEnabled ? 'checked' : ''}>
-            </div>
+    const $item = $(`
+      <div class="site-item" data-toggle-key="${site.toggleKey}">
+        <img class="site-item--img" alt="">
+        <i class="fas fa-globe site-item--img" style="display: none;"></i>
+        <div class="site-item--info">
+          ${nameHtml}
+          ${site.description ? `<div class="site-info-desc" title="${site.description}">${site.description}</div>` : ''}
+        </div>
+        <div class="site-item--toggle">
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input site-toggle" type="checkbox" ${isEnabled ? 'checked' : ''}>
           </div>
         </div>
-      `;
-      const $item = $(toggleHtml);
-      container.append($item);
-      this.loadFavicon($item.find('img.site-item--img'), faviconUrl);
-    });
+      </div>
+    `);
+    this.loadFavicon($item.find('img.site-item--img'), faviconUrl);
+    return $item;
   }
 
   // 一律請 background.js 代抓 favicon 轉成 base64 再顯示，不直接用 <img src>
   // 打對方網域，是因為有些網站（例如 nueip）的 favicon.ico 帶了
   // Cross-Origin-Resource-Policy: same-site，直接跨網域載入會被瀏覽器擋掉
   async loadFavicon($img, faviconUrl) {
-    const res = await send('getFavicon', { url: faviconUrl });
+    const res = await send('favicon_get', { url: faviconUrl });
     if (res?.data?.dataUrl) {
       $img.attr('src', res.data.dataUrl);
     } else {
@@ -175,6 +194,21 @@ class SiteToggleManager {
       const isEnabled = $(e.currentTarget).prop('checked');
       this.siteToggles[toggleKey] = isEnabled;
       this.saveToggles();
+    });
+
+    // 點群組標題收合 / 展開
+    $(document).on('click', '.js-group-toggle', (e) => {
+      const $group = $(e.currentTarget).closest('.site-group');
+      const groupName = $group.data('group');
+      const isCollapsed = !$group.hasClass('is_collapsed');
+      $group.toggleClass('is_collapsed', isCollapsed);
+      $(e.currentTarget).attr('aria-expanded', !isCollapsed);
+      if (isCollapsed) {
+        this.collapsedGroups[groupName] = true;
+      } else {
+        delete this.collapsedGroups[groupName];
+      }
+      chrome.storage.local.set({ [GROUP_COLLAPSED_KEY]: this.collapsedGroups });
     });
   }
 }
